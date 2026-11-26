@@ -1,6 +1,12 @@
 import { formatPrice, STATUS_LABELS, splitDateTime } from "../utils/format";
 
-export function AppointmentList({ appointments, onEdit, onStatus, onDelete }) {
+export function AppointmentList({
+  appointments,
+  busyId = null,
+  onEdit,
+  onStatus,
+  onDelete,
+}) {
   if (appointments.length === 0) {
     return <p className="empty">Nenhum agendamento encontrado.</p>;
   }
@@ -11,6 +17,7 @@ export function AppointmentList({ appointments, onEdit, onStatus, onDelete }) {
         const start = splitDateTime(appointment.starts_at);
         const end = splitDateTime(appointment.ends_at);
         const active = appointment.status === "agendado";
+        const busy = appointment.id === busyId;
         return (
           <li
             key={appointment.id}
@@ -49,6 +56,7 @@ export function AppointmentList({ appointments, onEdit, onStatus, onDelete }) {
                   <button
                     type="button"
                     className="btn btn--small btn--success"
+                    disabled={busy}
                     onClick={() => onStatus(appointment, "concluido")}
                   >
                     Concluir
@@ -56,6 +64,7 @@ export function AppointmentList({ appointments, onEdit, onStatus, onDelete }) {
                   <button
                     type="button"
                     className="btn btn--small"
+                    disabled={busy}
                     onClick={() => onStatus(appointment, "cancelado")}
                   >
                     Cancelar
@@ -65,6 +74,7 @@ export function AppointmentList({ appointments, onEdit, onStatus, onDelete }) {
               <button
                 type="button"
                 className="btn btn--small btn--danger"
+                disabled={busy}
                 onClick={() => onDelete(appointment)}
               >
                 Excluir

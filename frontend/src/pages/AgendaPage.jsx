@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   changeAppointmentStatus,
   createAppointment,
@@ -14,6 +14,7 @@ import {
 } from "../components/AppointmentFilters";
 import { AppointmentForm } from "../components/AppointmentForm";
 import { AppointmentList } from "../components/AppointmentList";
+import { useDebouncedValue } from "../utils/useDebouncedValue";
 
 const STATUS_MESSAGES = { concluido: "concluído", cancelado: "cancelado" };
 
@@ -25,6 +26,13 @@ export function AgendaPage({ onChanged = () => {} }) {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [editing, setEditing] = useState(null);
+  // Id do agendamento com ação em andamento (evita clique duplo).
+  const [busyId, setBusyId] = useState(null);
+  // A busca por nome espera o usuário parar de digitar antes de chamar a API.
+  const client = useDebouncedValue(filters.client, 300);
+  // Só a resposta da requisição mais recente pode atualizar a lista: se o
+  // usuário muda os filtros rápido, respostas antigas chegam fora de ordem.
+  const lastRequest = useRef(0);
 
   useEffect(() => {
     listServices()
@@ -32,16 +40,19 @@ export function AgendaPage({ onChanged = () => {} }) {
       .catch((err) => setError(err.message));
   }, []);
 
+  const { date, status } = filters;
   const load = useCallback(async () => {
+    const requestId = ++lastRequest.current;
     setLoading(true);
     try {
-      setAppointments(await listAppointments(filters));
+      const data = await listAppointments({ date, status, client });
+      if (requestId === lastRequest.current) setAppointments(data);
     } catch (err) {
-      setError(err.message);
+      if (requestId === lastRequest.current) setError(err.message);
     } finally {
-      setLoading(false);
+      if (requestId === lastRequest.current) setLoading(false);
     }
-  }, [filters]);
+  }, [date, status, client]);
 
   useEffect(() => {
     load();
@@ -65,19 +76,23 @@ export function AgendaPage({ onChanged = () => {} }) {
     }
   }
 
-  async function runAction(action, message) {
+  async function runAction(id, action, message) {
     setSuccess("");
+    setBusyId(id);
     try {
       await action();
       await afterChange(message);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setBusyId(null);
     }
   }
 
   function handleStatus(appointment, status) {
     if (editing?.id === appointment.id) setEditing(null);
     runAction(
+      appointment.id,
       () => changeAppointmentStatus(appointment.id, status),
       `Agendamento de ${appointment.client_name} ${STATUS_MESSAGES[status]}.`,
     );
@@ -88,6 +103,7 @@ export function AgendaPage({ onChanged = () => {} }) {
       return;
     if (editing?.id === appointment.id) setEditing(null);
     runAction(
+      appointment.id,
       () => deleteAppointment(appointment.id),
       `Agendamento de ${appointment.client_name} excluído.`,
     );
@@ -123,6 +139,7 @@ export function AgendaPage({ onChanged = () => {} }) {
         ) : (
           <AppointmentList
             appointments={appointments}
+            busyId={busyId}
             onEdit={(appointment) => {
               setSuccess("");
               setEditing(appointment);

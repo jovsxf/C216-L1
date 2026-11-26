@@ -128,3 +128,48 @@ it("alterna para a aba de serviços", async () => {
     screen.getByRole("button", { name: "Cadastrar serviço" }),
   ).toBeInTheDocument();
 });
+
+it("busca por cliente só depois que o usuário para de digitar", async () => {
+  const user = userEvent.setup();
+  const fetchMock = setup();
+  render(<App />);
+  await screen.findByText("Ana Souza");
+  const before = callsTo(fetchMock, "GET", "/appointments").length;
+
+  await user.type(screen.getByLabelText("Filtrar por cliente"), "Ana");
+
+  await vi.waitFor(() => {
+    const calls = callsTo(fetchMock, "GET", "/appointments");
+    expect(calls.at(-1)[0]).toContain("client=Ana");
+  });
+  // Uma única requisição para "Ana", em vez de uma por letra digitada.
+  expect(callsTo(fetchMock, "GET", "/appointments").length).toBe(before + 1);
+});
+
+it("ignora respostas antigas que chegam fora de ordem", async () => {
+  const user = userEvent.setup();
+  const pending = [];
+  setup({
+    "GET /appointments": (_, url) =>
+      url.includes("status=")
+        ? new Promise((resolve) => pending.push({ url, resolve }))
+        : jsonResponse([APPOINTMENT]),
+  });
+  render(<App />);
+  await screen.findByText("Ana Souza");
+
+  const status = screen.getByLabelText("Filtrar por status");
+  await user.selectOptions(status, "concluido");
+  await user.selectOptions(status, "cancelado");
+  await vi.waitFor(() => expect(pending).toHaveLength(2));
+
+  // A resposta mais recente (cancelado) chega primeiro; a antiga, depois.
+  pending[1].resolve(jsonResponse([]));
+  expect(
+    await screen.findByText("Nenhum agendamento encontrado."),
+  ).toBeInTheDocument();
+  pending[0].resolve(jsonResponse([{ ...APPOINTMENT, client_name: "Antiga" }]));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  expect(screen.queryByText("Antiga")).not.toBeInTheDocument();
+});

@@ -54,3 +54,19 @@ it("agendamento finalizado só pode ser excluído", () => {
   ).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Excluir" })).toBeInTheDocument();
 });
+
+it("desabilita as ações do agendamento em andamento", () => {
+  render(
+    <AppointmentList
+      appointments={[APPOINTMENT]}
+      busyId={APPOINTMENT.id}
+      onEdit={vi.fn()}
+      onStatus={vi.fn()}
+      onDelete={vi.fn()}
+    />,
+  );
+
+  for (const name of ["Concluir", "Cancelar", "Excluir"]) {
+    expect(screen.getByRole("button", { name })).toBeDisabled();
+  }
+});

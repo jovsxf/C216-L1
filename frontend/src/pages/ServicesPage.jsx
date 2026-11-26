@@ -15,6 +15,8 @@ export function ServicesPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [editing, setEditing] = useState(null);
+  // Id do serviço com ação em andamento (evita clique duplo).
+  const [busyId, setBusyId] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -43,8 +45,9 @@ export function ServicesPage() {
     await load();
   }
 
-  async function runAction(action, message) {
+  async function runAction(id, action, message) {
     setSuccess("");
+    setBusyId(id);
     try {
       await action();
       setSuccess(message);
@@ -52,11 +55,14 @@ export function ServicesPage() {
       await load();
     } catch (err) {
       setError(err.message);
+    } finally {
+      setBusyId(null);
     }
   }
 
   function handleToggle(service) {
     runAction(
+      service.id,
       () => updateService(service.id, { active: !service.active }),
       `Serviço "${service.name}" ${service.active ? "desativado" : "ativado"}.`,
     );
@@ -66,6 +72,7 @@ export function ServicesPage() {
     if (!window.confirm(`Excluir o serviço "${service.name}"?`)) return;
     if (editing?.id === service.id) setEditing(null);
     runAction(
+      service.id,
       () => deleteService(service.id),
       `Serviço "${service.name}" excluído.`,
     );
@@ -99,6 +106,7 @@ export function ServicesPage() {
         ) : (
           <ServiceList
             services={services}
+            busyId={busyId}
             onEdit={(service) => {
               setSuccess("");
               setEditing(service);
