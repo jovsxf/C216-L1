@@ -1,0 +1,66 @@
+name: CI - Backend
+
+on:
+  push:
+    branches: [main, projeto-final]
+    paths:
+      - "backend/**"
+      - ".github/workflows/ci-backend.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/ci-backend.yml"
+
+jobs:
+  backend:
+    name: Ruff, Pytest e migrações
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: agenda_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar Poetry
+        run: pip install poetry==2.4.3
+
+      - name: Instalar dependências
+        run: poetry install --no-root --no-interaction
+
+      - name: Verificar lint (Ruff)
+        run: poetry run ruff check .
+
+      - name: Verificar formatação (Ruff)
+        run: poetry run ruff format --check .
+
+      - name: Executar testes (Pytest)
+        run: poetry run pytest -v
+
+      - name: Aplicar e reverter migrações no PostgreSQL
+        env:
+          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/agenda_ci
+        run: |
+          poetry run alembic upgrade head
+          poetry run alembic check
+          poetry run alembic downgrade base
+          poetry run alembic upgrade head
