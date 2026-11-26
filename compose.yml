@@ -48,16 +48,17 @@ services:
   frontend:
     build:
       context: ./frontend
+      args:
+        # Embutida no build: o React roda no navegador do usuário, que acessa
+        # a API pela porta publicada no host (não pelo nome "api" da rede).
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
     ports:
-      - "${FRONTEND_PORT:-5173}:5173"
-    environment:
-      # O React roda no navegador do usuário: a API é acessada pela porta publicada no host.
-      VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+      - "${FRONTEND_PORT:-5173}:80"
     depends_on:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5173/"]
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
       interval: 5s
       timeout: 5s
       retries: 12
