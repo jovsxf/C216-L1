@@ -11,6 +11,15 @@ on:
       - "frontend/**"
       - ".github/workflows/ci-frontend.yml"
 
+# Só leitura do repositório: os jobs não precisam de mais permissões.
+permissions:
+  contents: read
+
+# Um novo push na mesma branch cancela a execução anterior, que ficou obsoleta.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   frontend:
     name: Biome, Vitest e build

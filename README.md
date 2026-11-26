@@ -27,7 +27,7 @@ Permitir que o estabelecimento cadastre os serviços que oferece e gerencie a ag
 - O horário deve estar no futuro.
 - Não há atendimento aos domingos.
 - O atendimento precisa começar e terminar dentro do expediente (08:00–18:00, configurável).
-- Não pode haver sobreposição com outro agendamento ativo.
+- Não pode haver sobreposição com outro agendamento ativo, mesmo com requisições simultâneas: no PostgreSQL, a gravação na agenda é serializada por um *advisory lock* de transação.
 - Somente agendamentos com status `agendado` podem ser editados ou mudar de status.
 - Um atendimento só pode ser concluído depois de ter começado.
 - O preço é "congelado" no agendamento: mudar o preço do serviço depois não altera os atendimentos já marcados.
@@ -46,7 +46,7 @@ Permitir que o estabelecimento cadastre os serviços que oferece e gerencie a ag
 | Frontend  | React 19, Vite 7 |
 | Testes    | Pytest + HTTPX, Vitest + Testing Library, Playwright (E2E) |
 | Qualidade | Ruff (backend), Biome (frontend) |
-| Infra     | Docker, Docker Compose, Makefile, GitHub Actions |
+| Infra     | Docker (multi-stage, frontend servido pelo Nginx), Docker Compose, Makefile, GitHub Actions |
 
 ## Arquitetura e estrutura
 
@@ -88,6 +88,9 @@ O backend segue o fluxo **rota → service → repository → model**. As rotas 
 | `NotFoundError`       | 404 |
 | `ConflictError`       | 409 |
 | `BusinessRuleError`   | 422 |
+| `IntegrityError` (restrição do banco violada numa corrida) | 409 |
+
+Datas enviadas com fuso horário (ex.: `2026-12-08T13:00:00Z`) são convertidas para o fuso do estabelecimento (`APP_TIMEZONE`) antes de serem gravadas.
 
 ## Pré-requisitos
 
@@ -112,7 +115,7 @@ Copie o `.env.example` para `.env` com `make env`. O arquivo `.env` não é vers
 | `APP_TIMEZONE` | `America/Sao_Paulo` | Fuso usado para validar datas futuras |
 | `OPEN_HOUR` / `CLOSE_HOUR` | `8` / `18` | Horário de expediente |
 | `FRONTEND_PORT` | `5173` | Porta do frontend no host |
-| `VITE_API_URL` | `http://localhost:8000` | URL da API usada pelo navegador |
+| `VITE_API_URL` | `http://localhost:8000` | URL da API usada pelo navegador (embutida no build do frontend) |
 
 O `DATABASE_URL` da API é montado pelo `compose.yml` e aponta para o serviço `db`. Para rodar a API fora do Docker, use o `backend/.env.example` como referência. Sem `DATABASE_URL` definida, a API usa SQLite (`agenda.db`).
 
@@ -127,7 +130,9 @@ O `make up` só termina quando os três containers estão saudáveis:
 
 1. O `db` responde ao `pg_isready`.
 2. A API aplica as migrações (`alembic upgrade head`) ao iniciar e só fica "healthy" quando `/health/db` consegue falar com o banco.
-3. O `frontend` sobe depois da API.
+3. O `frontend` sobe depois da API. A imagem dele é construída em duas etapas: o Node gera o build de produção do React e o Nginx serve só os arquivos estáticos. Como o Vite embute a `VITE_API_URL` no build, mudar essa variável exige reconstruir a imagem com `make restart`.
+
+A imagem da API roda com um usuário sem privilégios (não root).
 
 | Recurso | Endereço |
 |---------|----------|
@@ -188,7 +193,7 @@ make check-all
 ```
 
 - **Backend:** testes unitários das regras de negócio e testes de integração da API com `TestClient`. Rodam em SQLite em memória, com o relógio fixado para que as regras de data sejam determinísticas.
-- **Frontend:** testes de componentes (formulários, listas, validação, cliente HTTP) e de fluxos das páginas, com a API mockada.
+- **Frontend:** testes de componentes (formulários, listas, validação, cliente HTTP) e de fluxos das páginas, com a API mockada. Os testes de fluxo também cobrem a busca por cliente com *debounce* e o descarte de respostas que chegam fora de ordem.
 - **E2E:** o `make e2e` sobe uma stack isolada (`agenda-e2e`, portas 5174/8001/5434), roda o Playwright e derruba tudo com o volume, mesmo se algum teste falhar. Os testes passam pelo navegador, pela API e pelo PostgreSQL:
   - cadastrar um serviço;
   - agendar num horário livre;
