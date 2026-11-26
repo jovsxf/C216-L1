@@ -1,9 +1,11 @@
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core.config import settings
 from app.schemas.service import ServiceSummary
 
 PHONE_PATTERN = r"^[0-9()+\-\s]{8,20}$"
@@ -31,7 +33,11 @@ class AppointmentBase(BaseModel):
     @field_validator("starts_at")
     @classmethod
     def normalize_start(cls, value: datetime) -> datetime:
-        # Os horários são sempre locais do estabelecimento (sem fuso).
+        # Os horários são gravados no horário local do estabelecimento (sem
+        # fuso). Se o cliente mandar um fuso (ex.: "...Z"), convertemos antes
+        # de descartá-lo, para não deslocar o atendimento em algumas horas.
+        if value.tzinfo is not None:
+            value = value.astimezone(ZoneInfo(settings.timezone))
         value = value.replace(tzinfo=None, second=0, microsecond=0)
         if value.minute % 5 != 0:
             raise ValueError("o horário deve estar em intervalos de 5 minutos")

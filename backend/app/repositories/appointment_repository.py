@@ -1,9 +1,12 @@
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.models import Appointment, AppointmentStatus
+
+# Chave arbitrária (fixa) do advisory lock que protege a agenda.
+SCHEDULE_LOCK_KEY = 216_001
 
 
 class AppointmentRepository:
@@ -31,12 +34,28 @@ class AppointmentRepository:
             query = query.where(Appointment.service_id == service_id)
         if client:
             query = query.where(
-                func.lower(Appointment.client_name).contains(client.lower())
+                # autoescape: "%" e "_" digitados na busca são texto, não curinga.
+                func.lower(Appointment.client_name).contains(
+                    client.lower(), autoescape=True
+                )
             )
         return list(self.db.scalars(query).unique().all())
 
     def get(self, appointment_id: int) -> Appointment | None:
         return self.db.get(Appointment, appointment_id)
+
+    def lock_schedule(self) -> None:
+        """Serializa as gravações na agenda até o fim da transação.
+
+        Sem isso, duas requisições simultâneas podem passar pela verificação de
+        conflito ao mesmo tempo e gravar horários sobrepostos. No PostgreSQL usa
+        um advisory lock de transação, liberado no commit/rollback. O SQLite
+        (usado nos testes) já serializa as escritas, então não precisa de lock.
+        """
+        if self.db.get_bind().dialect.name == "postgresql":
+            self.db.execute(
+                text("SELECT pg_advisory_xact_lock(:key)"), {"key": SCHEDULE_LOCK_KEY}
+            )
 
     def find_overlapping(
         self, starts_at: datetime, ends_at: datetime, ignore_id: int | None = None

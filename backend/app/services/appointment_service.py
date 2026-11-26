@@ -5,7 +5,8 @@ Regras implementadas:
 - o horário deve estar no futuro;
 - não há atendimento aos domingos;
 - o atendimento precisa começar e terminar dentro do expediente;
-- dois agendamentos ativos não podem se sobrepor (há um único profissional);
+- dois agendamentos ativos não podem se sobrepor (há um único profissional),
+  inclusive sob requisições simultâneas (ver AppointmentRepository.lock_schedule);
 - apenas agendamentos "agendado" podem ser editados, concluídos ou cancelados;
 - só é possível concluir um atendimento que já começou.
 """
@@ -101,6 +102,7 @@ def create_appointment(
     service = _get_bookable_service(db, data.service_id)
     ends_at = data.starts_at + timedelta(minutes=service.duration_minutes)
     validate_schedule(data.starts_at, ends_at, now)
+    repository.lock_schedule()
     _ensure_free(repository, data.starts_at, ends_at)
     return repository.create(
         **data.model_dump(),
@@ -120,6 +122,7 @@ def update_appointment(
     service = _get_bookable_service(db, data.service_id, current=appointment)
     ends_at = data.starts_at + timedelta(minutes=service.duration_minutes)
     validate_schedule(data.starts_at, ends_at, now)
+    repository.lock_schedule()
     _ensure_free(repository, data.starts_at, ends_at, ignore_id=appointment_id)
     changes = data.model_dump()
     changes["ends_at"] = ends_at

@@ -27,5 +27,12 @@ class Settings:
     open_hour: int = field(default_factory=lambda: int(os.getenv("OPEN_HOUR", "8")))
     close_hour: int = field(default_factory=lambda: int(os.getenv("CLOSE_HOUR", "18")))
 
+    def __post_init__(self) -> None:
+        # Falha logo na inicialização em vez de gerar horários absurdos depois.
+        if not 0 <= self.open_hour < self.close_hour <= 23:
+            raise ValueError(
+                "Expediente inválido: exige 0 <= OPEN_HOUR < CLOSE_HOUR <= 23"
+            )
+
 
 settings = Settings()

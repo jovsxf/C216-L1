@@ -12,7 +12,10 @@ RUN pip install --no-cache-dir poetry==2.4.3
 COPY pyproject.toml poetry.lock ./
 RUN poetry install --only main --no-interaction --no-ansi --no-root
 
-COPY . .
+# A API roda com um usuário sem privilégios, não como root.
+RUN useradd --create-home --uid 1000 app
+COPY --chown=app:app . .
+USER app
 
 EXPOSE 8000
 

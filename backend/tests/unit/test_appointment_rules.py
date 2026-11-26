@@ -184,3 +184,11 @@ def test_available_slots_today_only_future(db, haircut):
 
 def test_no_slots_on_sunday(db, haircut):
     assert svc.available_slots(db, haircut.id, date(2026, 12, 13), NOW) == []
+
+
+@pytest.mark.parametrize("open_hour,close_hour", [(18, 8), (8, 8), (8, 24), (-1, 18)])
+def test_settings_reject_invalid_business_hours(open_hour, close_hour):
+    from app.core.config import Settings
+
+    with pytest.raises(ValueError, match="Expediente inválido"):
+        Settings(open_hour=open_hour, close_hour=close_hour)

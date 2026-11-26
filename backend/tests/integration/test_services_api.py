@@ -50,3 +50,20 @@ def test_unknown_service_returns_404(client):
     assert client.get("/services/999").status_code == 404
     assert client.patch("/services/999", json={"price": 1}).status_code == 404
     assert client.delete("/services/999").status_code == 404
+
+
+def test_database_integrity_error_returns_409(client, monkeypatch):
+    """Simula a corrida: a checagem do service passa, mas o banco barra."""
+    from app.services import catalog_service
+
+    client.post(
+        "/services", json={"name": "Corte", "duration_minutes": 30, "price": "40.00"}
+    )
+    monkeypatch.setattr(catalog_service, "_ensure_unique_name", lambda *a, **k: None)
+
+    response = client.post(
+        "/services", json={"name": "Corte", "duration_minutes": 30, "price": "40.00"}
+    )
+
+    assert response.status_code == 409
+    assert "Conflito" in response.json()["detail"]

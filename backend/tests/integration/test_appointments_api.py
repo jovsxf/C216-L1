@@ -153,3 +153,20 @@ def test_delete_appointment(client, service_id):
 def test_service_with_appointments_cannot_be_deleted(client, service_id):
     book(client, service_id)
     assert client.delete(f"/services/{service_id}").status_code == 409
+
+
+def test_starts_at_with_timezone_is_converted_to_local_time(client, service_id):
+    # 13:00 UTC = 10:00 em America/Sao_Paulo (UTC-3).
+    response = book(client, service_id, starts_at=f"{TUESDAY}T13:00:00Z")
+
+    assert response.status_code == 201
+    assert response.json()["starts_at"] == f"{TUESDAY}T10:00:00"
+
+
+def test_client_filter_treats_wildcards_as_text(client, service_id):
+    book(client, service_id, client_name="Ana Souza")
+
+    response = client.get("/appointments", params={"client": "%"})
+
+    assert response.status_code == 200
+    assert response.json() == []
