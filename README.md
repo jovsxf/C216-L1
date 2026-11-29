@@ -2,7 +2,7 @@
 
 Sistema full-stack de **agendamento de atendimentos** para um pequeno estabelecimento com um único profissional (salão, consultório, estúdio). Projeto final da disciplina **C216 – Sistemas Distribuídos**.
 
-> 🎥 **Vídeo de apresentação:** _link a ser adicionado_
+> 🎥 **Vídeo de apresentação:** https://www.youtube.com/watch?v=DPY1_IGEHY8
 
 ## Objetivo
 
