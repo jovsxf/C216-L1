@@ -1,0 +1,40 @@
+[project]
+name = "agenda-api"
+version = "0.1.0"
+description = "API de agendamento de serviços (Projeto Final C216)"
+authors = [{ name = "jovsxf" }]
+requires-python = ">=3.11,<3.13"
+package-mode = false
+
+dependencies = [
+    "fastapi (>=0.141.1,<0.142.0)",
+    "uvicorn (>=0.52.4,<0.53.0)",
+    "sqlalchemy (>=2.0.0,<3.0.0)",
+    "psycopg[binary] (>=3.2.0,<4.0.0)",
+    "alembic (>=1.13.0,<2.0.0)",
+    "tzdata (>=2024.1)",
+]
+
+[dependency-groups]
+dev = [
+    "pytest (>=9.1.1,<10.0.0)",
+    "httpx (>=0.28.0,<1.0.0)",
+    "ruff (>=0.11.0,<1.0.0)",
+]
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+# Depends(...) como valor padrão é o padrão idiomático do FastAPI.
+ignore = ["B008"]
